@@ -459,14 +459,6 @@
             </div>
           </div>
 
-          <!-- Banner Khusus Gabung Paket untuk LJ-06 & LJ-07 (Adit & Bojone Adit) -->
-          <div id="couple-merge-banner" class="hidden mb-5 rounded-xl bg-[#1D150D] border border-amberGold/45 p-4">
-            <div class="flex items-start gap-3">
-              <div class="w-9 h-9 rounded-lg bg-amberGold/15 border border-amberGold/35 text-amberGold flex items-center justify-center shrink-0 mt-0.5">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
-                </svg>
-              </div>
               <div class="flex-1">
                 <p class="font-mono text-[10px] tracking-[0.18em] uppercase text-amberGold font-bold">
                   Opsi Gabung Pengiriman Pasangan
@@ -1763,11 +1755,6 @@
       el.formAddress.reset();
       clearAddressErrors();
 
-      // Banner khusus Adit & Bojone Adit (LJ-06 & LJ-07)
-      const isAditCouple = buyer.id === "LJ-06" || buyer.id === "LJ-07";
-      el.coupleMergeBanner.classList.toggle("hidden", !isAditCouple);
-      el.inputGabungPaket.checked = false;
-
       // Auto-fill Kota / Kabupaten (kecuali Pak Idris, Adit, bojone adit, dan Gendut)
       const skipKotaIds = ["JTG-15", "LJ-02", "LJ-06", "LJ-07"];
       if (!skipKotaIds.includes(buyer.id) && buyer.kotaAsal) {
@@ -2110,7 +2097,7 @@
           kota,
           provinsi,
           kodePos,
-          gabungPaket: el.inputGabungPaket.checked,
+          gabungPaket: false,
           catatan: el.addrCatatan.value.trim()
         });
 
