@@ -413,8 +413,8 @@
           </div>
 
           <!-- Identitas Non-Sensitif Pemesan -->
-          <div class="mt-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
-            <div class="min-w-0">
+          <div class="mt-3.5 flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+            <div class="flex-1 min-w-0">
               <div class="flex items-center gap-2 flex-wrap">
                 <span id="buyer-id" class="px-2 py-0.5 rounded bg-bronze/15 border border-bronze/35 font-mono text-xs font-bold text-bone">JT-01</span>
                 <span id="buyer-wilayah" class="text-xs text-mutedStone">Jawa Timur</span>
@@ -427,9 +427,9 @@
               </p>
             </div>
 
-            <div class="sm:text-right px-4 py-2.5 rounded-xl bg-void border border-bronzeBorder shrink-0">
-              <p class="font-mono text-[10px] uppercase tracking-[0.2em] text-bronze">Ukuran Baju PO</p>
-              <p id="buyer-ukuran" class="mt-0.5 font-mono text-lg sm:text-xl font-bold text-bone tracking-wider">XL Pendek</p>
+            <div class="sm:text-right px-4 py-3 rounded-xl bg-void border border-bronzeBorder shrink-0 sm:min-w-[210px] sm:max-w-[270px]">
+              <p id="buyer-order-label" class="font-mono text-[10px] uppercase tracking-[0.2em] text-bronze">Ukuran Baju PO</p>
+              <div id="buyer-ukuran" class="mt-1 font-mono text-lg sm:text-xl font-bold text-bone tracking-wider">XL Pendek</div>
             </div>
           </div>
 
@@ -456,23 +456,6 @@
               <p class="text-xs sm:text-sm text-mutedStone">
                 Lengkapi data di bawah ini untuk lanjut ke tahap pembayaran.
               </p>
-            </div>
-          </div>
-
-              <div class="flex-1">
-                <p class="font-mono text-[10px] tracking-[0.18em] uppercase text-amberGold font-bold">
-                  Opsi Gabung Pengiriman Pasangan
-                </p>
-                <p class="mt-1 text-xs sm:text-sm text-bone/90 leading-relaxed">
-                  Pesanan <strong>Adit (Bangunan)</strong> &amp; <strong>bojone adit (bangunan)</strong> dapat dikirim bersama dalam satu paket.
-                </p>
-                <label class="mt-2.5 flex items-start gap-2.5 p-2.5 rounded-lg bg-void/70 border border-amberGold/30 cursor-pointer select-none">
-                  <input id="input-gabung-paket" type="checkbox" class="mt-0.5 w-4 h-4 rounded accent-[#C8923E] cursor-pointer shrink-0" />
-                  <span class="text-xs sm:text-sm font-medium text-bone leading-snug">
-                    Gabung pengiriman paket dengan pasangan (Adit / Istri) ke satu alamat
-                  </span>
-                </label>
-              </div>
             </div>
           </div>
 
@@ -1294,12 +1277,11 @@
       buyerNama: document.getElementById("buyer-nama"),
       buyerWaMaskedRow: document.getElementById("buyer-wa-masked-row"),
       buyerWaMasked: document.getElementById("buyer-wa-masked"),
+      buyerOrderLabel: document.getElementById("buyer-order-label"),
       buyerUkuran: document.getElementById("buyer-ukuran"),
       progressTracker: document.getElementById("progress-tracker"),
 
       panelBelumIsi: document.getElementById("panel-belum-isi"),
-      coupleMergeBanner: document.getElementById("couple-merge-banner"),
-      inputGabungPaket: document.getElementById("input-gabung-paket"),
       formAddress: document.getElementById("form-address"),
       addrNamaPenerima: document.getElementById("addr-nama-penerima"),
       addrWa: document.getElementById("addr-wa"),
@@ -1625,6 +1607,83 @@
         .join("");
     }
 
+    // Rincian pesanan di kartu pemesan: 1 pcs = teks besar; >1 item atau qty>1 = daftar baris rapi anti-patah
+    function renderBuyerOrder(buyer) {
+      const box = el.buyerUkuran;
+      const labelEl = el.buyerOrderLabel;
+      let items = Array.isArray(buyer.items) ? buyer.items : [];
+
+      // Fallback parsing jika buyer.items kosong tetapi buyer.ukuran berisi daftar dipisah koma
+      if (items.length === 0 && buyer.ukuran) {
+        items = String(buyer.ukuran)
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean)
+          .map((part) => {
+            const m = part.match(/^(\d+)\s*[xX]\s+(.+)$/);
+            const qty = m ? Math.max(1, parseInt(m[1], 10) || 1) : 1;
+            const text = m ? m[2].trim() : part;
+            const lastSpace = text.lastIndexOf(" ");
+            if (lastSpace > 0) {
+              return { ukuran: text.slice(0, lastSpace), lengan: text.slice(lastSpace + 1), qty };
+            }
+            return { ukuran: text, lengan: "", qty };
+          });
+      }
+
+      const totalPcs = Number(buyer.totalPcs) || items.reduce((sum, it) => sum + (Number(it.qty) || 1), 0);
+      const isSingleOne = items.length <= 1 && totalPcs <= 1;
+
+      box.textContent = "";
+      if (isSingleOne) {
+        if (labelEl) labelEl.textContent = "Ukuran Baju PO";
+        box.className = "mt-1 font-mono text-lg sm:text-xl font-bold text-bone tracking-wider whitespace-nowrap";
+        box.textContent = items.length === 1
+          ? [items[0].ukuran, items[0].lengan].filter(Boolean).join(" ")
+          : (buyer.ukuran || "-");
+        return;
+      }
+
+      if (labelEl) labelEl.textContent = "Pesanan Baju PO (" + totalPcs + " pcs)";
+      box.className = "mt-2 flex flex-col items-start sm:items-end gap-1.5";
+      items.forEach((it) => {
+        const row = document.createElement("div");
+        row.className = "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-stoneSurface border border-bronze/35 font-mono text-xs sm:text-sm font-bold text-bone whitespace-nowrap";
+
+        const qtyBadge = document.createElement("span");
+        qtyBadge.className = "text-amberGold";
+        qtyBadge.textContent = (Number(it.qty) || 1) + "\u00D7";
+
+        const sizeText = document.createElement("span");
+        sizeText.textContent = [it.ukuran, it.lengan].filter(Boolean).join(" ");
+
+        row.appendChild(qtyBadge);
+        row.appendChild(sizeText);
+        box.appendChild(row);
+      });
+    }
+
+    // Rincian tagihan per item (hanya jika pesanan lebih dari satu item)
+    function renderNominalBreakdown(buyer) {
+      const list = el.paymentPriceList;
+      const items = Array.isArray(buyer.items) ? buyer.items : [];
+      if (!list || items.length === 0 || (items.length === 1 && items[0].qty <= 1)) return;
+      list.textContent = "";
+      items.forEach((it) => {
+        const li = document.createElement("li");
+        li.className = "flex items-center justify-between gap-2";
+        const left = document.createElement("span");
+        left.textContent = (it.qty > 1 ? it.qty + "\u00D7 " : "1\u00D7 ") + it.ukuran + " " + it.lengan;
+        const right = document.createElement("span");
+        right.className = "font-mono text-bone font-semibold";
+        right.textContent = "Rp " + (Number(it.subtotal) || 0).toLocaleString("id-ID");
+        li.appendChild(left);
+        li.appendChild(right);
+        list.appendChild(li);
+      });
+      list.classList.remove("hidden");
+    }
+
     function renderPaymentInfoPanel(customQrisDataUrl) {
       const p = CONFIG.PAYMENT;
       el.qrisCaption.textContent = p.qrisCaption || "";
@@ -1796,7 +1855,7 @@
       el.buyerId.textContent = buyer.id;
       el.buyerWilayah.textContent = buyer.wilayah;
       el.buyerNama.textContent = buyer.nama;
-      el.buyerUkuran.textContent = buyer.ukuran;
+      renderBuyerOrder(buyer);
       renderStatusPill(buyer.status);
       renderProgressTracker(buyer.status);
 
@@ -1835,6 +1894,7 @@
             }
           };
         }
+        renderNominalBreakdown(buyer);
         el.panelPayment.classList.remove("hidden");
         if (buyer.status === "PERLU_REVISI") {
           el.bannerMenungguBayar.classList.add("hidden");
